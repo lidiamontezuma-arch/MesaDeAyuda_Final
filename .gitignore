@@ -1,0 +1,17 @@
+﻿################################################################################
+# Este archivo .gitignore ha sido creado automáticamente por Microsoft(R) Visual Studio.
+################################################################################
+
+/.vs/MesaDeAyudaBlazor.slnx/FileContentIndex
+/obj
+/.vs/MesaDeAyudaBlazor.slnx/v18
+/.vs
+
+bin/
+obj/
+.vs/
+appsettings.json
+appsettings.Development.json
+
+/MesadeAyuda.csproj
+/MesadeAyuda.slnx

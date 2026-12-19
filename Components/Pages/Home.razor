@@ -1,0 +1,714 @@
+@page "/"
+@rendermode @(new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode())
+@using MesaDeAyudaBlazor.Models
+@using MesaDeAyudaBlazor.Services
+@inject TicketService Service
+
+<PageTitle>Mesa de Ayuda</PageTitle>
+<div class="mb-3">
+    <a href="/" class="btn btn-primary">Inicio</a>
+    <a href="/categorias" class="btn btn-primary">Categorías</a>
+    <a href="/tecnicos" class="btn btn-primary">Técnicos</a>
+    <a href="/reportes" class="btn btn-primary">Reportes</a>
+</div>
+
+<div class="container mt-4">
+
+    <h2>Sistema de Mesa de Ayuda</h2>
+    <p>Proyecto Final - Programación III</p>
+
+    <div class="row mb-4">
+        <div class="col">
+            <div class="alert alert-primary">
+                <b>Total de tickets:</b> @total
+            </div>
+        </div>
+        <div class="col">
+            <div class="alert alert-warning">
+                <b>Abiertos:</b> @abiertos
+            </div>
+        </div>
+        <div class="col">
+            <div class="alert alert-success">
+                <b>Cerrados:</b> @cerrados
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert alert-success">@mensaje</div>
+    }
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    <!-- FORMULARIO DE TICKETS -->
+
+    <div class="card p-3 mb-4">
+
+        <h4>@(editando ? "Editar Ticket" : "Nuevo Ticket")</h4>
+
+        <label>Título:</label>
+        <input @bind="titulo"
+               maxlength="200"
+               class="form-control mb-2" />
+
+        <label>Descripción:</label>
+        <textarea @bind="descripcion"
+                  class="form-control mb-2"></textarea>
+
+        <label>Categoría:</label>
+        <select @bind="categoriaId" class="form-select mb-2">
+            <option value="0">Seleccione una categoría</option>
+
+            @foreach (var c in categorias)
+            {
+                <option value="@c.Id">@c.Nombre</option>
+            }
+        </select>
+
+        <label>Prioridad:</label>
+        <select @bind="prioridad" class="form-select mb-2">
+            <option value="Alta">Alta</option>
+            <option value="Media">Media</option>
+            <option value="Baja">Baja</option>
+        </select>
+
+        @if (!editando)
+        {
+            <p><b>Estado inicial:</b> Abierto</p>
+        }
+
+        <div>
+            <button class="btn btn-primary"
+                    @onclick="Guardar"
+                    disabled="@ocupado">
+                Guardar
+            </button>
+
+            @if (editando)
+            {
+                <button class="btn btn-secondary"
+                        @onclick="CancelarEditar">
+                    Cancelar
+                </button>
+            }
+        </div>
+
+    </div>
+
+    <!-- FILTROS -->
+
+    <h4>Consultar tickets</h4>
+
+    <div class="row mb-3">
+
+        <div class="col">
+            <label>Estado:</label>
+            <select @bind="filtroEstado"
+                    @bind:after="AplicarFiltros"
+                    class="form-select">
+                <option value="">Todos</option>
+                <option value="Abierto">Abierto</option>
+                <option value="Cerrado">Cerrado</option>
+            </select>
+        </div>
+
+        <div class="col">
+            <label>Categoría:</label>
+            <select @bind="filtroCategoria"
+                    @bind:after="AplicarFiltros"
+                    class="form-select">
+                <option value="0">Todas</option>
+
+                @foreach (var c in categorias)
+                {
+                    <option value="@c.Id">@c.Nombre</option>
+                }
+            </select>
+        </div>
+
+        <div class="col">
+            <label>Prioridad:</label>
+            <select @bind="filtroPrioridad"
+                    @bind:after="AplicarFiltros"
+                    class="form-select">
+                <option value="">Todas</option>
+                <option value="Alta">Alta</option>
+                <option value="Media">Media</option>
+                <option value="Baja">Baja</option>
+            </select>
+        </div>
+
+    </div>
+
+    <button class="btn btn-secondary mb-3"
+            @onclick="LimpiarFiltros">
+        Ver todos
+    </button>
+
+    <!-- LISTADO DE TICKETS -->
+
+    @if (tickets.Count == 0)
+    {
+        <p>No se encontraron tickets.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered">
+
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Título</th>
+                        <th>Categoría</th>
+                        <th>Prioridad</th>
+                        <th>Estado</th>
+                        <th>Responsable</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var t in tickets)
+                    {
+                        <tr>
+                            <td>@t.Id</td>
+                            <td>@t.Titulo</td>
+                            <td>@t.Categoria?.Nombre</td>
+
+                            <td>
+                                <span class="badge bg-@(t.Prioridad == "Alta" 
+                                    ? "danger" 
+                                    : t.Prioridad == "Media" 
+                                    ? "warning" : "success")">
+                                    @t.Prioridad
+                                </span>
+                            </td>
+
+                            <td>@t.Estado</td>
+
+                            <td>
+                                @(t.Tecnico?.Nombre ?? "Sin asignar")
+                            </td>
+
+                            <td>
+                                <button class="btn btn-info btn-sm"
+                                        @onclick="() => Seleccionar(t)">
+                                    Ver
+                                </button>
+
+                                <button class="btn btn-warning btn-sm"
+                                        @onclick="() => EmpezarEditar(t)">
+                                    Editar
+                                </button>
+
+                                <button class="btn btn-danger btn-sm"
+                                        @onclick="() => PedirConfirmar(t)">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+
+            </table>
+        </div>
+    }
+
+    <!-- CONFIRMACIÓN DE ELIMINACIÓN -->
+
+    @if (ticketAEliminar != null)
+    {
+        <div class="alert alert-warning">
+
+            <p>
+                ¿Deseas eliminar el ticket
+                <b>@ticketAEliminar.Titulo</b>?
+            </p>
+
+            <button class="btn btn-danger"
+                    @onclick="ConfirmarEliminar"
+                    disabled="@ocupado">
+                Sí, eliminar
+            </button>
+
+            <button class="btn btn-secondary"
+                    @onclick="CancelarEliminar">
+                Cancelar
+            </button>
+
+        </div>
+    }
+
+    <!-- DETALLE DEL TICKET -->
+
+    @if (seleccionado != null)
+    {
+        <div class="card p-3 mt-4">
+
+            <h4>Detalle del ticket #@seleccionado.Id</h4>
+
+            <p><b>Título:</b> @seleccionado.Titulo</p>
+            <p><b>Descripción:</b> @seleccionado.Descripcion</p>
+            <p><b>Categoría:</b> @seleccionado.Categoria?.Nombre</p>
+            <p><b>Prioridad:</b> @seleccionado.Prioridad</p>
+            <p><b>Estado:</b> @seleccionado.Estado</p>
+
+            <p>
+                <b>Fecha de creación:</b>
+                @seleccionado.FechaCreacion.ToString("dd/MM/yyyy HH:mm")
+            </p>
+
+            <p>
+                <b>Responsable:</b>
+                @(seleccionado.Tecnico?.Nombre ?? "Sin asignar")
+            </p>
+
+            @if (seleccionado.Estado == "Cerrado")
+            {
+                <p>
+                    <b>Fecha de cierre:</b>
+                    @(seleccionado.FechaCierre?.ToString("dd/MM/yyyy HH:mm")
+                        ?? "Sin fecha registrada")
+                </p>
+
+                <p>
+                    <b>Resolución:</b>
+                    @(seleccionado.Resolucion ?? "Sin resolución registrada")
+                </p>
+            }
+
+            <hr />
+
+            <!-- ASIGNAR RESPONSABLE Y CERRAR -->
+
+            @if (seleccionado.Estado == "Abierto")
+            {
+                <h5>Asignar técnico responsable</h5>
+
+                <select @bind="tecnicoId"
+                        class="form-select mb-2">
+                    <option value="0">Seleccione un técnico</option>
+
+                    @foreach (var tecnico in tecnicos)
+                    {
+                        <option value="@tecnico.Id">
+                            @tecnico.Nombre - @tecnico.Especialidad
+                        </option>
+                    }
+                </select>
+
+                <button class="btn btn-primary"
+                        @onclick="Asignar"
+                        disabled="@ocupado">
+                    Asignar responsable
+                </button>
+
+                <hr />
+
+                <h5>Cerrar ticket</h5>
+
+                <label>Descripción de la resolución:</label>
+
+                <textarea @bind="resolucion"
+                          class="form-control mb-2"></textarea>
+
+                <button class="btn btn-success"
+                        @onclick="CerrarTicket"
+                        disabled="@ocupado">
+                    Cerrar ticket
+                </button>
+            }
+            else if (seleccionado.Estado == "Cerrado")
+            {
+                <h5>Reabrir ticket</h5>
+
+                <label>Motivo de reapertura:</label>
+
+                <textarea @bind="motivo"
+                          class="form-control mb-2"></textarea>
+
+                <button class="btn btn-warning"
+                        @onclick="ReabrirTicket"
+                        disabled="@ocupado">
+                    Reabrir ticket
+                </button>
+            }
+
+            <hr />
+
+            <!-- COMENTARIOS -->
+
+            <h5>Comentarios de atención</h5>
+
+            <textarea @bind="comentario"
+                      class="form-control mb-2"
+                      placeholder="Escribe un comentario"></textarea>
+
+            <button class="btn btn-primary"
+                    @onclick="AgregarComentario"
+                    disabled="@ocupado">
+                Agregar comentario
+            </button>
+
+            @if (comentarios.Count == 0)
+            {
+                <p class="mt-2">No hay comentarios registrados.</p>
+            }
+            else
+            {
+                @foreach (var c in comentarios)
+                {
+                    <div class="border rounded p-2 mt-2">
+                        <small>
+                            @c.FechaComentario.ToString("dd/MM/yyyy HH:mm")
+                        </small>
+                        <p class="mb-0">@c.Comentario</p>
+                    </div>
+                }
+            }
+
+            <hr />
+
+            <!-- HISTORIAL DE ESTADOS -->
+
+            <h5>Historial de estados</h5>
+
+            @if (historial.Count == 0)
+            {
+                <p>No hay cambios de estado registrados.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Estado anterior</th>
+                                <th>Estado nuevo</th>
+                                <th>Motivo</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var h in historial)
+                            {
+                                <tr>
+                                    <td>
+                                        @h.FechaCambio.ToString("dd/MM/yyyy HH:mm")
+                                    </td>
+                                    <td>@h.EstadoAnterior</td>
+                                    <td>@h.EstadoNuevo</td>
+                                    <td>@h.Motivo</td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+                </div>
+            }
+
+        </div>
+    }
+
+</div>
+
+@code {
+
+    List<Ticket> tickets = new();
+    List<Categoria> categorias = new();
+    List<Tecnico> tecnicos = new();
+    List<HistorialEstado> historial = new();
+    List<ComentarioTicket> comentarios = new();
+
+    Ticket? seleccionado;
+    Ticket? ticketAEliminar;
+
+    string titulo = "";
+    string descripcion = "";
+    string prioridad = "Media";
+
+    string mensaje = "";
+    string error = "";
+    string resolucion = "";
+    string motivo = "";
+    string comentario = "";
+
+    int categoriaId;
+    int tecnicoId;
+    int total;
+    int abiertos;
+    int cerrados;
+
+    string filtroEstado = "";
+    string filtroPrioridad = "";
+    int filtroCategoria;
+
+    bool editando;
+    int idEditando;
+    bool ocupado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Ejecutar(Cargar);
+    }
+
+    async Task Ejecutar(Func<Task> accion)
+    {
+        if (ocupado)
+            return;
+
+        ocupado = true;
+        error = "";
+        mensaje = "";
+
+        try
+        {
+            await accion();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+
+    async Task Cargar()
+    {
+        categorias = await Service.GetCategoriasAsync();
+        tecnicos = await Service.GetTecnicosAsync(true);
+
+        tickets = await Service.GetTicketsAsync(
+            string.IsNullOrEmpty(filtroEstado)
+                ? null : filtroEstado,
+
+            filtroCategoria == 0
+                ? null : filtroCategoria,
+
+            string.IsNullOrEmpty(filtroPrioridad)
+                ? null : filtroPrioridad
+        );
+
+        var cantidades = await Service.GetCantidadesAsync();
+
+        total = cantidades.total;
+        abiertos = cantidades.abiertos;
+        cerrados = cantidades.cerrados;
+
+        if (seleccionado != null)
+        {
+            seleccionado = tickets.FirstOrDefault(
+                t => t.Id == seleccionado.Id);
+
+            await CargarDetalle();
+        }
+    }
+
+    async Task CargarDetalle()
+    {
+        historial.Clear();
+        comentarios.Clear();
+
+        if (seleccionado == null)
+            return;
+
+        historial = await Service.GetHistorialAsync(seleccionado.Id);
+
+        comentarios = await Service.GetComentariosAsync(seleccionado.Id);
+
+        tecnicoId = tecnicos.Any(
+            t => t.Id == seleccionado.TecnicoId)
+            ? seleccionado.TecnicoId ?? 0
+            : 0;
+    }
+
+    async Task Guardar()
+    {
+        await Ejecutar(async () =>
+        {
+            var ticket = new Ticket
+            {
+                Id = idEditando,
+                Titulo = titulo,
+                Descripcion = descripcion,
+                CategoriaId = categoriaId,
+                Prioridad = prioridad
+            };
+
+            if (editando)
+            {
+                await Service.ActualizarAsync(ticket);
+                mensaje = "Ticket actualizado correctamente.";
+            }
+            else
+            {
+                await Service.CrearAsync(ticket);
+                mensaje = "Ticket registrado correctamente.";
+            }
+
+            CancelarEditar();
+            await Cargar();
+        });
+    }
+
+    async Task Seleccionar(Ticket t)
+    {
+        await Ejecutar(async () =>
+        {
+            seleccionado = t;
+            resolucion = "";
+            motivo = "";
+            comentario = "";
+
+            await CargarDetalle();
+        });
+    }
+
+    void EmpezarEditar(Ticket t)
+    {
+        editando = true;
+        idEditando = t.Id;
+
+        titulo = t.Titulo;
+        descripcion = t.Descripcion;
+        categoriaId = t.CategoriaId;
+        prioridad = t.Prioridad;
+    }
+
+    void CancelarEditar()
+    {
+        editando = false;
+        idEditando = 0;
+        titulo = "";
+        descripcion = "";
+        categoriaId = 0;
+        prioridad = "Media";
+    }
+
+    async Task Asignar()
+    {
+        if (seleccionado == null)
+            return;
+
+        await Ejecutar(async () =>
+        {
+            if (tecnicoId <= 0)
+                throw new Exception("Selecciona un técnico responsable.");
+
+            await Service.AsignarTecnicoAsync(
+                seleccionado.Id, tecnicoId);
+
+            await Cargar();
+
+            mensaje = "Responsable asignado correctamente.";
+        });
+    }
+
+    async Task CerrarTicket()
+    {
+        if (seleccionado == null)
+            return;
+
+        await Ejecutar(async () =>
+        {
+            await Service.CerrarAsync(
+                seleccionado.Id, resolucion);
+
+            resolucion = "";
+
+            await Cargar();
+
+            mensaje = "Ticket cerrado correctamente.";
+        });
+    }
+
+    async Task ReabrirTicket()
+    {
+        if (seleccionado == null)
+            return;
+
+        await Ejecutar(async () =>
+        {
+            await Service.ReabrirAsync(
+                seleccionado.Id, motivo);
+
+            motivo = "";
+
+            await Cargar();
+
+            mensaje = "Ticket reabierto correctamente.";
+        });
+    }
+
+    async Task AgregarComentario()
+    {
+        if (seleccionado == null)
+            return;
+
+        await Ejecutar(async () =>
+        {
+            await Service.AgregarComentarioAsync(
+                seleccionado.Id, comentario);
+
+            comentario = "";
+
+            await CargarDetalle();
+
+            mensaje = "Comentario registrado correctamente.";
+        });
+    }
+
+    void PedirConfirmar(Ticket t)
+    {
+        ticketAEliminar = t;
+    }
+
+    void CancelarEliminar()
+    {
+        ticketAEliminar = null;
+    }
+
+    async Task ConfirmarEliminar()
+    {
+        if (ticketAEliminar == null)
+            return;
+
+        await Ejecutar(async () =>
+        {
+            await Service.EliminarAsync(ticketAEliminar.Id);
+
+            if (seleccionado?.Id == ticketAEliminar.Id)
+                seleccionado = null;
+
+            ticketAEliminar = null;
+
+            await Cargar();
+
+            mensaje = "Ticket eliminado correctamente.";
+        });
+    }
+
+    async Task AplicarFiltros()
+    {
+        await Ejecutar(Cargar);
+    }
+
+    async Task LimpiarFiltros()
+    {
+        filtroEstado = "";
+        filtroCategoria = 0;
+        filtroPrioridad = "";
+
+        await Ejecutar(Cargar);
+    }
+}

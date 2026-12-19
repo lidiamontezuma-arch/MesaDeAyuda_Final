@@ -1,0 +1,196 @@
+@page "/reportes"
+@rendermode @(new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode())
+@using MesaDeAyudaBlazor.Models
+@using MesaDeAyudaBlazor.Services
+@using Microsoft.JSInterop
+@inject TicketService Service
+@inject IJSRuntime JS
+
+<h3>Reportes de Mesa de Ayuda</h3>
+<p>Proyecto Final - Programación III</p>
+
+<div class="mb-3">
+    <label>Tipo de reporte:</label>
+    <select class="form-select" @bind="tipoReporte">
+        <option value="estado">Tickets por estado</option>
+        <option value="tecnico">Tickets por responsable</option>
+    </select>
+</div>
+
+@if (tipoReporte == "estado")
+{
+    <div class="mb-3">
+        <label>Estado:</label>
+        <select class="form-select" @bind="estado">
+            <option value="">Todos</option>
+            <option value="Abierto">Abiertos</option>
+            <option value="Cerrado">Cerrados</option>
+        </select>
+    </div>
+}
+else
+{
+    <div class="mb-3">
+        <label>Técnico responsable:</label>
+        <select class="form-select" @bind="tecnicoId">
+            <option value="0">Todos los técnicos</option>
+            @foreach (var t in tecnicos)
+            {
+                <option value="@t.Id">@t.Nombre</option>
+            }
+        </select>
+    </div>
+}
+
+<button class="btn btn-primary" @onclick="GenerarReporte">
+    Generar reporte
+</button>
+
+<button class="btn btn-success"
+        @onclick="Imprimir"
+        disabled="@(!generado)">
+    Guardar como PDF
+</button>
+
+<a href="/" class="btn btn-secondary">
+    Volver al inicio
+</a>
+
+<hr />
+
+@if (generado)
+{
+    <h4>@tituloReporte</h4>
+
+    <p><b>Fecha:</b> @fechaReporte.ToString("dd/MM/yyyy HH:mm")</p>
+    <p><b>Filtro aplicado:</b> @filtroAplicado</p>
+
+    <div class="alert alert-info">
+        <b>Total:</b> @tickets.Count |
+        <b>Abiertos:</b> @tickets.Count(t => t.Estado == "Abierto") |
+        <b>Cerrados:</b> @tickets.Count(t => t.Estado == "Cerrado")
+    </div>
+
+    @if (tickets.Count == 0)
+    {
+        <p>No se encontraron tickets.</p>
+    }
+    else
+    {
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Título</th>
+                    <th>Categoría</th>
+                    <th>Prioridad</th>
+                    <th>Estado</th>
+                    <th>Responsable</th>
+                    <th>Fecha de creación</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in tickets)
+                {
+                    <tr>
+                        <td>@t.Id</td>
+                        <td>@t.Titulo</td>
+                        <td>@(t.Categoria?.Nombre ?? "Sin categoría")</td>
+                        <td>@t.Prioridad</td>
+                        <td>@t.Estado</td>
+                        <td>@(t.Tecnico?.Nombre ?? "Sin asignar")</td>
+                        <td>@t.FechaCreacion.ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (reporteGenerado == "tecnico")
+    {
+        <h4>Resumen por responsable</h4>
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Responsable</th>
+                    <th>Total</th>
+                    <th>Abiertos</th>
+                    <th>Cerrados</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var grupo in tickets.GroupBy(
+                    t => t.TecnicoId))
+                {
+                    <tr>
+                        <td>@(grupo.First().Tecnico?.Nombre ?? "Sin asignar")</td>
+                        <td>@grupo.Count()</td>
+                        <td>@grupo.Count(t => t.Estado == "Abierto")</td>
+                        <td>@grupo.Count(t => t.Estado == "Cerrado")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private List<Ticket> tickets = new();
+    private List<Tecnico> tecnicos = new();
+
+    private string tipoReporte = "estado";
+    private string estado = "";
+    private int tecnicoId = 0;
+
+    private bool generado = false;
+    private string tituloReporte = "";
+    private string filtroAplicado = "";
+    private string reporteGenerado = "";
+    private DateTime fechaReporte;
+
+    protected override async Task OnInitializedAsync()
+    {
+        tecnicos = await Service.GetTecnicosAsync();
+    }
+
+    private async Task GenerarReporte()
+    {
+        if (tipoReporte == "estado")
+        {
+            tickets = await Service.GetTicketsAsync(
+                string.IsNullOrEmpty(estado) ? null : estado,
+                null);
+
+            tituloReporte = "Reporte de tickets por estado";
+
+            filtroAplicado = string.IsNullOrEmpty(estado)
+                ? "Todos los estados"
+                : estado;
+        }
+        else
+        {
+            tickets = await Service.GetTicketsAsync(
+                null,
+                null,
+                null,
+                tecnicoId == 0 ? null : tecnicoId);
+
+            tituloReporte = "Reporte de tickets por responsable";
+
+            filtroAplicado = tecnicoId == 0
+                ? "Todos los responsables, incluidos los no asignados"
+                : tecnicos.FirstOrDefault(
+                    t => t.Id == tecnicoId)?.Nombre ?? "";
+        }
+
+        reporteGenerado = tipoReporte;
+        fechaReporte = DateTime.Now;
+        generado = true;
+    }
+
+    private async Task Imprimir()
+    {
+        await JS.InvokeVoidAsync("print");
+    }
+}

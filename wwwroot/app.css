@@ -1,0 +1,6 @@
+body { background: #f0f4f8; font-family: Arial; }
+h1 { color: #1e3a5f; }
+button { background: #007bff; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+table { background: white; width: 100%; border-collapse: collapse; }
+th { background: #1e3a5f; color: white; padding: 10px; }
+td { padding: 8px; border-bottom: 1px solid #ddd; }

@@ -1,0 +1,19 @@
+CREATE DATABASE IF NOT EXISTS MesaDeAyudaDB;
+USE MesaDeAyudaDB;
+
+CREATE TABLE IF NOT EXISTS Categorias (
+  Id INT AUTO_INCREMENT PRIMARY KEY,
+  Nombre VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS Tickets (
+  Id INT AUTO_INCREMENT PRIMARY KEY,
+  Titulo VARCHAR(200) NOT NULL,
+  Descripcion TEXT NOT NULL,
+  CategoriaId INT NOT NULL,
+  Estado VARCHAR(20) NOT NULL DEFAULT 'Abierto',
+  FechaCreacion DATETIME NOT NULL,
+  FOREIGN KEY (CategoriaId) REFERENCES Categorias(Id)
+);
+
+INSERT INTO Categorias (Nombre) VALUES ('Redes'), ('Software'), ('Hardware');

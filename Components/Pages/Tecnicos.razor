@@ -1,0 +1,144 @@
+@page "/tecnicos"
+@rendermode @(new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode())
+@using MesaDeAyudaBlazor.Models
+@using MesaDeAyudaBlazor.Services
+@inject TicketService Service
+
+<h3>Administración de Técnicos</h3>
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert alert-info">@mensaje</div>
+}
+
+<div class="mb-3">
+    <label>Nombre:</label>
+    <input class="form-control" @bind="tecnico.Nombre" />
+</div>
+
+<div class="mb-3">
+    <label>Especialidad:</label>
+    <input class="form-control" @bind="tecnico.Especialidad" />
+</div>
+
+<button class="btn btn-primary" @onclick="Guardar">
+    @(tecnico.Id == 0 ? "Registrar técnico" : "Actualizar técnico")
+</button>
+
+<button class="btn btn-secondary" @onclick="Limpiar">
+    Cancelar
+</button>
+
+<hr />
+
+<h4>Técnicos registrados</h4>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Especialidad</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var t in tecnicos)
+        {
+            <tr>
+                <td>@t.Id</td>
+                <td>@t.Nombre</td>
+                <td>@t.Especialidad</td>
+                <td>
+                    @if (t.Activo)
+                    {
+                        <span class="badge bg-success">Activo</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger">Inactivo</span>
+                    }
+                </td>
+                <td>
+                    <button class="btn btn-warning btn-sm"
+                            @onclick="() => Editar(t)">
+                        Editar
+                    </button>
+
+                    <button class="btn btn-secondary btn-sm"
+                            @onclick="() => CambiarEstado(t)">
+                        @(t.Activo ? "Desactivar" : "Activar")
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<Tecnico> tecnicos = new();
+    private Tecnico tecnico = new();
+    private string mensaje = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        tecnicos = await Service.GetTecnicosAsync();
+    }
+
+    private async Task Guardar()
+    {
+        if (string.IsNullOrWhiteSpace(tecnico.Nombre) ||
+            string.IsNullOrWhiteSpace(tecnico.Especialidad))
+        {
+            mensaje = "Complete todos los campos.";
+            return;
+        }
+
+        if (tecnico.Id == 0)
+        {
+            await Service.CrearTecnicoAsync(tecnico);
+            mensaje = "Técnico registrado correctamente.";
+        }
+        else
+        {
+            await Service.ActualizarTecnicoAsync(tecnico);
+            mensaje = "Técnico actualizado correctamente.";
+        }
+
+        Limpiar();
+        await Cargar();
+    }
+
+    private void Editar(Tecnico t)
+    {
+        tecnico = new Tecnico
+        {
+            Id = t.Id,
+            Nombre = t.Nombre,
+            Especialidad = t.Especialidad,
+            Activo = t.Activo
+        };
+    }
+
+    private async Task CambiarEstado(Tecnico t)
+    {
+        await Service.CambiarEstadoTecnicoAsync(t.Id, !t.Activo);
+
+        mensaje = t.Activo
+            ? "Técnico desactivado correctamente."
+            : "Técnico activado correctamente.";
+
+        await Cargar();
+    }
+
+    private void Limpiar()
+    {
+        tecnico = new Tecnico();
+    }
+}
